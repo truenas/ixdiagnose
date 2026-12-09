@@ -5,7 +5,7 @@ from ixdiagnose.utils.formatter import remove_keys
 from ixdiagnose.utils.middleware import MiddlewareCommand
 
 from .base import Plugin
-from .metrics import CommandMetric, MiddlewareClientMetric, RedactedFileMetric
+from .metrics import CommandFileMetric, CommandMetric, MiddlewareClientMetric, RedactedFileMetric
 from .prerequisites import ServiceRunningPrerequisite
 
 SENSITIVE_LINE = re.compile(r'^(\s*)(IncomingUser "|OutgoingUser ")(\S*) (\S*)"$')
@@ -45,6 +45,17 @@ class ISCSI(Plugin):
             prerequisites=[ServiceRunningPrerequisite("scst")],
         ),
         RedactedFileMetric("scst", "/etc/scst.conf", extension=".conf", redact_callback=redact_chap_passwords),
+        CommandFileMetric(
+            "scst_running",
+            Command(
+                ["scstadmin", "-noprompt", "-write_config", CommandFileMetric.OUTPUT_FILE],
+                "SCST configuration as currently applied in the kernel",
+                serializable=False,
+            ),
+            prerequisites=[ServiceRunningPrerequisite("scst")],
+            extension=".conf",
+            redact_callback=redact_chap_passwords,
+        ),
     ]
     raw_metrics = [
         CommandMetric(
