@@ -1,4 +1,4 @@
-import docker
+from middlewared.utils.docker import docker_connection, docker_request
 
 from ixdiagnose.utils.command import Command
 from ixdiagnose.utils.middleware import MiddlewareCommand
@@ -10,18 +10,18 @@ from .prerequisites import ServiceRunningPrerequisite
 
 def docker_container_inspect(middleware_client, context):
     try:
-        client = docker.from_env()
-
         # Get all containers (including stopped ones)
-        containers = client.containers.list(all=True)
+        with docker_connection() as conn:
+            containers = [
+                docker_request("GET", f"/containers/{container['Id']}/json", conn=conn)
+                for container in docker_request("GET", "/containers/json", {"all": 1}, conn=conn)
+            ]
 
         if not containers:
             return {"containers": [], "error": None}
 
         containers_info = []
-        for container in containers:
-            # Get container attributes
-            attrs = container.attrs
+        for attrs in containers:
             state = attrs.get("State", {})
 
             health_data = state.get("Health", {})
@@ -35,10 +35,10 @@ def docker_container_inspect(middleware_client, context):
                 health_info = None
 
             container_info = {
-                "name": container.name,
-                "id": container.short_id,
-                "full_id": container.id,
-                "status": container.status,
+                "name": attrs["Name"].lstrip("/"),
+                "id": attrs["Id"][:12],
+                "full_id": attrs["Id"],
+                "status": state.get("Status"),
                 "restart_count": attrs.get("RestartCount", 0),
                 "started_at": state.get("StartedAt", ""),
                 "finished_at": state.get("FinishedAt", ""),
