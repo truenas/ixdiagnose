@@ -8,11 +8,11 @@ from .base import Plugin
 from .metrics import CommandFileMetric, CommandMetric, MiddlewareClientMetric, RedactedFileMetric
 from .prerequisites import ServiceRunningPrerequisite
 
-SENSITIVE_LINE = re.compile(r'^(\s*)(IncomingUser "|OutgoingUser ")(\S*) (\S*)"$')
+SENSITIVE_LINE = re.compile(r'^(\s*(?:IncomingUser|OutgoingUser) ")(\S*).*"$')
 
 
 def redact_chap_passwords(line):
-    return SENSITIVE_LINE.sub(r'\1\2\3 **REDACTED**"', line)
+    return SENSITIVE_LINE.sub(r'\1\2 **REDACTED**"', line)
 
 
 class ISCSI(Plugin):

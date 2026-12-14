@@ -18,6 +18,8 @@ HANDLER vdisk_blockio {
 
 TARGET_DRIVER iscsi {
     IncomingUser "User1 secpassword123"
+    IncomingUser "User3 abc def ghijkl"
+	IncomingUser "User5 tabsecret123"
     enabled 1
     link_local 0
 
@@ -26,6 +28,9 @@ TARGET_DRIVER iscsi {
         enabled 1
         per_portal_acl 1
         IncomingUser "User1 secpassword123"
+        IncomingUser "my user hellothere34"
+        IncomingUser " User4 secpassword56"
+        IncomingUser "User6 abc" defghijk"
         OutgoingUser "User2 hellothere12"
 
         GROUP security_group {
