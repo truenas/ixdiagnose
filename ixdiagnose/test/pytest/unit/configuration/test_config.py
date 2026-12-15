@@ -81,4 +81,11 @@ def test_config_schema(config_values, should_work):
 def test_update_new_config(config_value):
     conf.apply(config_value)
     for key, value in config_value.items():
-        assert (conf.__dict__.get(key) == value) is True
+        assert getattr(conf, key) == value
+
+
+def test_unknown_key_changes_nothing():
+    timeout = conf.timeout
+    with pytest.raises(ValueError):
+        conf.apply({"timeout": timeout + 1, "not_an_option": True})
+    assert conf.timeout == timeout
