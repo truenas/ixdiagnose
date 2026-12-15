@@ -1,7 +1,6 @@
 import pytest
 
 from ixdiagnose.config import conf
-from jsonschema import ValidationError
 
 
 @pytest.mark.parametrize(
@@ -61,7 +60,7 @@ def test_config_schema(config_values, should_work):
     if should_work:
         assert conf.apply(config_values) is None
     else:
-        with pytest.raises(ValidationError):
+        with pytest.raises(TypeError):
             conf.apply(config_values)
 
 
