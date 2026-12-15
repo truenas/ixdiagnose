@@ -10,9 +10,8 @@ from ixdiagnose.artifact import artifact_factory, gather_artifacts as gather_art
 from ixdiagnose.event import event_callbacks
 from ixdiagnose.config import conf
 from ixdiagnose.utils.paths import get_artifacts_base_dir
-from jsonschema import validate
 
-from .utils import BASE_REPORT_SCHEMA
+from .utils import BASE_REPORT_SCHEMA, matches
 
 PROGRESS_DESCRIPTIONS = []
 PROGRESS_TRACK = []
@@ -124,7 +123,7 @@ def test_report_schema():
         assert set(artifacts) == set(base_report)
 
         for artifact_name, artifact_report in base_report.items():
-            validate(base_report[artifact_name], BASE_REPORT_SCHEMA)
+            assert matches(base_report[artifact_name], BASE_REPORT_SCHEMA), base_report[artifact_name]
 
         for artifact_dir in get_artifacts_dirs(artifacts_dir):
             with open(os.path.join(artifact_dir, "report.json")) as f:
@@ -134,7 +133,7 @@ def test_report_schema():
             assert {item.report_name_key for item in artifact.items} == set(artifact_report)
 
             for item_report in artifact_report.values():
-                validate(item_report, ARTIFACT_REPORT_SCHEMA)
+                assert matches(item_report, ARTIFACT_REPORT_SCHEMA), item_report
 
 
 @pytest.mark.parametrize(
