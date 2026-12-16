@@ -7,9 +7,8 @@ from ixdiagnose.config import conf
 from ixdiagnose.event import event_callbacks
 from ixdiagnose.plugin import generate_plugins_debug, plugin_factory
 from ixdiagnose.utils.paths import get_plugin_base_dir
-from jsonschema import validate
 
-from .utils import BASE_REPORT_SCHEMA
+from .utils import BASE_REPORT_SCHEMA, matches
 
 
 PLUGINS_REPORT_SCHEMA = {
@@ -93,7 +92,7 @@ def test_report_schema():
         assert set(plugin_factory.get_items()) == set(base_report)
 
         for plugin_name, plugin_report in base_report.items():
-            validate(base_report[plugin_name], BASE_REPORT_SCHEMA)
+            assert matches(base_report[plugin_name], BASE_REPORT_SCHEMA), base_report[plugin_name]
 
         for plugin_dir in get_plugins_dirs(plugins_dir):
             with open(os.path.join(plugin_dir, "report.json")) as f:
@@ -103,7 +102,7 @@ def test_report_schema():
             assert {metric.name for metric in plugin.metrics_to_execute()} == set(plugin_report)
 
             for metric_report in plugin_report.values():
-                validate(metric_report, PLUGINS_REPORT_SCHEMA)
+                assert matches(metric_report, PLUGINS_REPORT_SCHEMA), metric_report
 
 
 def test_plugin_event_progress_count():
