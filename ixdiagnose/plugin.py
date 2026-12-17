@@ -10,6 +10,7 @@ from .utils.paths import get_plugin_base_dir
 
 def generate_plugins_debug(percentage: int = 0, total_percentage: int = 100) -> None:
     os.makedirs(get_plugin_base_dir(), exist_ok=True)
+    final_percentage = percentage + total_percentage
 
     # Filter plugins based on include/exclude configuration
     all_plugins = plugin_factory.get_items()
@@ -37,6 +38,6 @@ def generate_plugins_debug(percentage: int = 0, total_percentage: int = 100) -> 
         plugins_report[plugin_name] = report
         percentage += plugin_percentage
 
-    send_event(total_percentage, "Gathered debug information for plugins")
+    send_event(final_percentage, "Gathered debug information for plugins")
     with open(os.path.join(get_plugin_base_dir(), "report.json"), "w") as f:
         f.write(dumps(plugins_report))

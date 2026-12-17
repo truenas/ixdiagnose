@@ -1,7 +1,9 @@
 import pytest
 import tempfile
 
+from ixdiagnose.artifacts.factory import artifact_factory
 from ixdiagnose.config import conf
+from ixdiagnose.event import event_callbacks
 from ixdiagnose.exceptions import CallError
 from ixdiagnose.run import generate_debug
 
@@ -87,3 +89,20 @@ def test_compression_validation(mocker, path_is_abs, debug_path, path_exists, co
     else:
         with pytest.raises(CallError):
             generate_debug()
+
+
+def test_compressed_debug_in_new_folder(monkeypatch, tmp_path):
+    compressed_path = tmp_path / "new" / "debug.tgz"
+    monkeypatch.setattr(conf, "debug_path", str(tmp_path / "debug"))
+    monkeypatch.setattr(conf, "compress", True)
+    monkeypatch.setattr(conf, "compressed_path", str(compressed_path))
+    monkeypatch.setattr(conf, "include_plugins", ["cpu"])
+    monkeypatch.setattr(
+        conf, "exclude_artifacts", [name for name in artifact_factory.get_items() if name != "crashdump"]
+    )
+    progress = []
+    monkeypatch.setattr(event_callbacks, "CALLBACKS", [lambda percent, desc: progress.append(percent)])
+
+    assert generate_debug() == str(compressed_path)
+    assert compressed_path.is_file()
+    assert progress == [0, 0, 90, 90, 98, 99, 100]
