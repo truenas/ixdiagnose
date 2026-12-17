@@ -5,7 +5,7 @@ Maintainer: TrueNAS Engineering <dev@truenas.com>
 Build-Depends: debhelper-compat (= 12),
                dh-python,
                pybuild-plugin-pyproject,
-               python3-dev,
+               python3-all,
                python3-docker,
                python3-jsonschema,
                python3-setuptools
@@ -17,8 +17,8 @@ Package: python3-ixdiagnose
 Architecture: any
 Depends: python3-docker,
          python3-jsonschema,
+         python3-truenas-api-client,
          smartmontools,
-         ${shlibs:Depends},
          ${misc:Depends},
          ${python3:Depends}
 Description: Generate debug information for TrueNAS SCALE
