@@ -1,5 +1,6 @@
-import click
+import argparse
 import os
+import sys
 
 from ixdiagnose.event import event_callbacks
 from typing import Callable, List, Optional
@@ -11,11 +12,6 @@ from .run import generate_debug
 
 
 text = ["Specified configuration for debug generation is "]
-
-
-@click.group()
-def main() -> None:
-    pass
 
 
 def list_type(values: str) -> List[str]:
@@ -57,85 +53,45 @@ def update_configuration(
 
 
 def progress_bar(func: Callable) -> str:
-    bar = click.progressbar(length=100, label="Generating debug")
-    cumulative_progress = 0
-    last_iteration_label = "Completed debug"
+    is_tty = sys.stdout.isatty()
+    last_progress = 0
 
     def callback(progress, desc):
-        nonlocal cumulative_progress
-        progress -= cumulative_progress
-        cumulative_progress += progress
-        if cumulative_progress == 100:
-            bar.label = last_iteration_label
+        nonlocal last_progress
+        if progress < last_progress:
+            # gather_artifacts ends with a progress value that is lower than the value before it.
+            return
+
+        last_progress = progress
+        label = "Completed debug" if progress == 100 else desc
+        if is_tty:
+            filled = "#" * (progress * 36 // 100)
+            print(f"\r\033[K{label}  [{filled:-<36}]  {progress:3}%", end="", flush=True)
         else:
-            bar.label = desc
-        bar.update(progress)
+            print(label, flush=True)
 
-    with bar:
-        event_callbacks.register(callback)
-        path = func()
+    event_callbacks.register(callback)
+    try:
+        return func()
+    finally:
+        if is_tty:
+            print()
 
-    return path
 
-
-def validate_path(ctx, param, value):
-    if ctx.info_name in ["artifact", "plugin"]:
-        if value is None:
-            raise click.UsageError("Missing option '--debug-path'.")
-
+def absolute_path(value: str) -> str:
     if value and not os.path.isabs(value):
-        raise click.UsageError("Path must be absolute")
-
-    if ctx.info_name == "run":
-        if value and param.name == "compress" and os.path.exists(value):
-            raise click.UsageError("Compressed path already exists")
+        raise argparse.ArgumentTypeError("Path must be absolute")
 
     return value
 
 
-timeout_option = click.option(
-    "-t",
-    "--timeout",
-    type=click.INT,
-    default=TIMEOUT_DEFAULT,
-    show_default=True,
-    help="timeout value for middleware client in seconds",
-)
+def new_absolute_path(value: str) -> str:
+    if os.path.exists(absolute_path(value)):
+        raise argparse.ArgumentTypeError("Compressed path already exists")
 
-debug_path_option = click.option(
-    "--debug-path", type=click.Path(), callback=validate_path, required=False, help="path where you want to save debug"
-)
+    return value
 
 
-@main.command(short_help="Generate complete debug")
-@click.option("-s", "--serialized", is_flag=True, default=False, help="generate debug in structured form")
-@click.option(
-    "-c",
-    "--compress",
-    type=str,
-    callback=validate_path,
-    help="get compressed debug, provide file name with complete path",
-)
-@debug_path_option
-@timeout_option
-@click.option(
-    "-Xa",
-    "--exclude-artifacts",
-    type=list_type,
-    help="artifacts you want to exclude in debug (logs,sys_info). A comma separated list without space or in quotes",
-)
-@click.option(
-    "-Xp",
-    "--exclude-plugins",
-    type=list_type,
-    help="plugins you want to exclude in debug (smb,vm,network). A comma separated list without space or in quotes",
-)
-@click.option(
-    "-Ip",
-    "--include-plugins",
-    type=list_type,
-    help="plugins you want to include in debug (smb,vm,network). A comma separated list without space or in quotes",
-)
 def run(
     serialized: bool,
     compress: str,
@@ -145,10 +101,6 @@ def run(
     exclude_plugins: List[str],
     include_plugins: List[str],
 ) -> None:
-    # Validate mutual exclusion of include and exclude plugins
-    if exclude_plugins and include_plugins:
-        raise click.UsageError("Cannot use both --exclude-plugins and --include-plugins at the same time")
-
     if serialized:
         conf.structured_data = True
         text.append("- generate debug in structured form.")
@@ -157,50 +109,79 @@ def run(
 
     update_configuration(timeout, compress, debug_path, exclude_artifacts, exclude_plugins, include_plugins)
 
-    click.echo("\n".join(text))
+    print("\n".join(text))
     path = progress_bar(generate_debug)
-    click.echo(f"Debug saved at {path}")
+    print(f"Debug saved at {path}")
 
 
-@main.command(short_help="Gather artifacts")
-@debug_path_option
-@timeout_option
-@click.option(
-    "-X",
-    "--exclude",
-    type=list_type,
-    help="artifacts you want to exclude in debug (logs,sys_info). A comma separated list without space or in quotes",
-)
 def artifact(debug_path: str, timeout: int, exclude: List[str]) -> None:
     update_configuration(timeout, debug_path=debug_path, excluded_artifacts=exclude)
 
-    click.echo("\n".join(text))
+    print("\n".join(text))
     progress_bar(gather_artifacts)
-    click.echo(f"Collected artifacts at {debug_path}")
+    print(f"Collected artifacts at {debug_path}")
 
 
-@main.command(short_help="Generate plugins' debug")
-@debug_path_option
-@timeout_option
-@click.option(
-    "-X",
-    "--exclude",
-    type=list_type,
-    help="plugins you want to exclude in debug (smb,vm,network). A comma separated list without space or in quotes",
-)
-@click.option(
-    "-I",
-    "--include",
-    type=list_type,
-    help="plugins you want to include in debug (smb,vm,network). A comma separated list without space or in quotes",
-)
 def plugin(debug_path: str, timeout: int, exclude: List[str], include: List[str]) -> None:
-    # Validate mutual exclusion of include and exclude plugins
-    if exclude and include:
-        raise click.UsageError("Cannot use both --exclude and --include at the same time")
-
     update_configuration(timeout, debug_path=debug_path, excluded_plugins=exclude, included_plugins=include)
 
-    click.echo("\n".join(text))
+    print("\n".join(text))
     progress_bar(generate_plugins_debug)
-    click.echo(f"Generated plugins' dump at {debug_path}")
+    print(f"Generated plugins' dump at {debug_path}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    list_help = "A comma separated list without space or in quotes"
+    exclude_artifacts_help = f"artifacts you want to exclude in debug (logs,sys_info). {list_help}"
+    exclude_plugins_help = f"plugins you want to exclude in debug (smb,vm,network). {list_help}"
+    include_plugins_help = f"plugins you want to include in debug (smb,vm,network). {list_help}"
+
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    commands = parser.add_subparsers(metavar="command", required=True)
+
+    def add_command(func: Callable, description: str, debug_path_required: bool = True) -> argparse.ArgumentParser:
+        command = commands.add_parser(func.__name__, help=description, description=description, allow_abbrev=False)
+        command.set_defaults(func=func)
+        command.add_argument(
+            "--debug-path", type=absolute_path, required=debug_path_required, help="path where you want to save debug"
+        )
+        command.add_argument(
+            "-t",
+            "--timeout",
+            type=int,
+            default=TIMEOUT_DEFAULT,
+            help="timeout value for middleware client in seconds (default: %(default)s)",
+        )
+        return command
+
+    command = add_command(run, "Generate complete debug", debug_path_required=False)
+    command.add_argument("-s", "--serialized", action="store_true", help="generate debug in structured form")
+    command.add_argument(
+        "-c",
+        "--compress",
+        type=new_absolute_path,
+        help="get compressed debug, provide file name with complete path",
+    )
+    command.add_argument("-Xa", "--exclude-artifacts", type=list_type, help=exclude_artifacts_help)
+    group = command.add_mutually_exclusive_group()
+    group.add_argument("-Xp", "--exclude-plugins", type=list_type, help=exclude_plugins_help)
+    group.add_argument("-Ip", "--include-plugins", type=list_type, help=include_plugins_help)
+
+    command = add_command(artifact, "Gather artifacts")
+    command.add_argument("-X", "--exclude", type=list_type, help=exclude_artifacts_help)
+
+    command = add_command(plugin, "Generate plugins' debug")
+    group = command.add_mutually_exclusive_group()
+    group.add_argument("-X", "--exclude", type=list_type, help=exclude_plugins_help)
+    group.add_argument("-I", "--include", type=list_type, help=include_plugins_help)
+
+    return parser
+
+
+def main(args: Optional[List[str]] = None) -> None:
+    options = vars(build_parser().parse_args(args))
+    func = options.pop("func")
+    try:
+        func(**options)
+    except KeyboardInterrupt:
+        sys.exit("Aborted!")
