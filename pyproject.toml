@@ -1,3 +1,19 @@
+[build-system]
+requires = ["setuptools>=77.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ixdiagnose"
+description = "Generate TrueNAS Scale System Debug"
+version = "0.2.0"
+license = "BSD-3-Clause"
+
+[project.scripts]
+ixdiagnose = "ixdiagnose.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ixdiagnose*"]
+
 [tool.ruff]
 line-length = 120
 

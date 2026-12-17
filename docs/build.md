@@ -18,7 +18,7 @@ Step 3:
 
 Step 4:
 : Install the **iXdiagnose**:
-: `python setup.py install`
+: `pip install .`
 
 step 5:
 : The **iXdiagnose** application should now be installed and ready to use. You can run it and generate debug using the following command:
