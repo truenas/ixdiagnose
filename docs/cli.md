@@ -66,7 +66,9 @@ ixdiagnose plugin --debug-path /path/to/plugin-debug -t 30 -X smb,vm,network
 ### Notes
 Paths provided for **--debug-path** or **--compress** must be absolute.
 
-The command stops with an error and shows the valid names if you give the name of a plugin or an artifact that does not exist.
+If you include a plugin that does not exist, the command stops with an error and shows the valid names.
+
+If you exclude a plugin or an artifact that does not exist, the command shows a warning and continues.
 
 The timeout must be greater than 0.
 

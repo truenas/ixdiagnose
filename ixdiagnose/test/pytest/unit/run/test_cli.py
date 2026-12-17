@@ -4,7 +4,7 @@ import sys
 
 from types import SimpleNamespace
 
-from ixdiagnose.cli import main, progress_bar
+from ixdiagnose.cli import build_parser, main, progress_bar
 from ixdiagnose.config import conf
 from ixdiagnose.event import event_callbacks, send_event
 
@@ -200,18 +200,29 @@ def test_run_with_existing_compress_path(cli, tmp_path):
 @pytest.mark.parametrize(
     "args",
     [
-        ["run", "-Xa", "logs,nosuchname"],
-        ["run", "-Xp", "nosuchname"],
-        ["run", "-Ip", "nosuchname"],
-        ["artifact", "--debug-path", "/tmp/debug", "-X", "nosuchname"],
-        ["plugin", "--debug-path", "/tmp/debug", "-X", "nosuchname"],
+        ["run", "-Ip", "cpu,nosuchname"],
         ["plugin", "--debug-path", "/tmp/debug", "-I", "nosuchname"],
     ],
 )
-def test_unknown_names(cli, args):
+def test_unknown_names_to_include(cli, args):
     result = cli(args)
     assert result.exit_code == 2
     assert "Unknown names ['nosuchname']. Choose from " in result.output
+
+
+@pytest.mark.parametrize(
+    "args,option",
+    [
+        (["run", "-Xa", "logs,nosuchname"], "exclude_artifacts"),
+        (["run", "-Xp", "smb,nosuchname"], "exclude_plugins"),
+        (["artifact", "--debug-path", "/tmp/debug", "-X", "logs,nosuchname"], "exclude"),
+        (["plugin", "--debug-path", "/tmp/debug", "-X", "smb,nosuchname"], "exclude"),
+    ],
+)
+def test_unknown_names_to_exclude(capsys, args, option):
+    options = build_parser().parse_args(args)
+    assert getattr(options, option) == args[-1].split(",")
+    assert "Warning: Unknown names ['nosuchname']. Choose from " in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("timeout", ["0", "-5"])
