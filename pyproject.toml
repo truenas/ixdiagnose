@@ -8,6 +8,9 @@ description = "Generate TrueNAS Scale System Debug"
 version = "0.2.0"
 license = "BSD-3-Clause"
 
+[project.optional-dependencies]
+test = ["jsonschema", "pytest", "pytest-mock"]
+
 [project.scripts]
 ixdiagnose = "ixdiagnose.cli:main"
 
