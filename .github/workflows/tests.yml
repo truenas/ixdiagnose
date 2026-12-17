@@ -16,8 +16,7 @@ jobs:
 
     - name: Deps
       run: |
-        pip install --break-system-packages -r requirements.txt
-        pip install --break-system-packages -U .
+        pip install --break-system-packages -U ".[test]"
 
     - name: Run unit tests
       run: pytest -v ixdiagnose/test/pytest/unit/
