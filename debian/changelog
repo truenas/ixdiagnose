@@ -3,7 +3,8 @@ ixdiagnose (0.2.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
   * Remove click as a runtime dependency.
   * Move the package metadata to pyproject.toml.
   * Use semantic versioning.
-  * Reject unknown plugin and artifact names on the command line.
+  * Reject an unknown name to include on the command line.
+  * Show a warning for an unknown name to exclude on the command line.
   * Reject a timeout that is not greater than 0 on the command line.
   * Create the folder for the compressed debug if it does not exist.
   * Report progress that never goes down.

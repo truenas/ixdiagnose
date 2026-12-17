@@ -17,11 +17,14 @@ from .run import generate_debug
 text = ["Specified configuration for debug generation is "]
 
 
-def name_list(values: str, known: Collection[str]) -> List[str]:
+def name_list(values: str, known: Collection[str], reject_unknown: bool) -> List[str]:
     names = [value.strip() for value in values.split(",")]
     unknown = [name for name in names if name not in known]
     if unknown:
-        raise argparse.ArgumentTypeError(f"Unknown names {unknown}. Choose from {', '.join(sorted(known))}")
+        message = f"Unknown names {unknown}. Choose from {', '.join(sorted(known))}"
+        if reject_unknown:
+            raise argparse.ArgumentTypeError(message)
+        print(f"Warning: {message}", file=sys.stderr)
 
     return names
 
@@ -145,8 +148,10 @@ def build_parser() -> argparse.ArgumentParser:
     exclude_plugins_help = f"plugins you want to exclude in debug (smb,vm,network). {list_help}"
     include_plugins_help = f"plugins you want to include in debug (smb,vm,network). {list_help}"
 
-    artifact_list = partial(name_list, known=artifact_factory.get_items())
-    plugin_list = partial(name_list, known=plugin_factory.get_items())
+    # A script can exclude a plugin that a later version removed, so an unknown name to exclude is not an error.
+    excluded_artifacts = partial(name_list, known=artifact_factory.get_items(), reject_unknown=False)
+    excluded_plugins = partial(name_list, known=plugin_factory.get_items(), reject_unknown=False)
+    included_plugins = partial(name_list, known=plugin_factory.get_items(), reject_unknown=True)
 
     parser = argparse.ArgumentParser(allow_abbrev=False)
     commands = parser.add_subparsers(metavar="command", required=True)
@@ -174,18 +179,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=new_absolute_path,
         help="get compressed debug, provide file name with complete path",
     )
-    command.add_argument("-Xa", "--exclude-artifacts", type=artifact_list, help=exclude_artifacts_help)
+    command.add_argument("-Xa", "--exclude-artifacts", type=excluded_artifacts, help=exclude_artifacts_help)
     group = command.add_mutually_exclusive_group()
-    group.add_argument("-Xp", "--exclude-plugins", type=plugin_list, help=exclude_plugins_help)
-    group.add_argument("-Ip", "--include-plugins", type=plugin_list, help=include_plugins_help)
+    group.add_argument("-Xp", "--exclude-plugins", type=excluded_plugins, help=exclude_plugins_help)
+    group.add_argument("-Ip", "--include-plugins", type=included_plugins, help=include_plugins_help)
 
     command = add_command(artifact, "Gather artifacts")
-    command.add_argument("-X", "--exclude", type=artifact_list, help=exclude_artifacts_help)
+    command.add_argument("-X", "--exclude", type=excluded_artifacts, help=exclude_artifacts_help)
 
     command = add_command(plugin, "Generate plugins' debug")
     group = command.add_mutually_exclusive_group()
-    group.add_argument("-X", "--exclude", type=plugin_list, help=exclude_plugins_help)
-    group.add_argument("-I", "--include", type=plugin_list, help=include_plugins_help)
+    group.add_argument("-X", "--exclude", type=excluded_plugins, help=exclude_plugins_help)
+    group.add_argument("-I", "--include", type=included_plugins, help=include_plugins_help)
 
     return parser
 
