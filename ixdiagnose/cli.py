@@ -2,20 +2,36 @@ import argparse
 import os
 import sys
 
+from functools import partial
 from ixdiagnose.event import event_callbacks
-from typing import Callable, List, Optional
+from typing import Callable, Collection, List, Optional
 
 from .artifact import gather_artifacts
+from .artifacts.factory import artifact_factory
 from .config import conf, TIMEOUT_DEFAULT
 from .plugin import generate_plugins_debug
+from .plugins.factory import plugin_factory
 from .run import generate_debug
 
 
 text = ["Specified configuration for debug generation is "]
 
 
-def list_type(values: str) -> List[str]:
-    return [value.strip() for value in values.split(",")]
+def name_list(values: str, known: Collection[str]) -> List[str]:
+    names = [value.strip() for value in values.split(",")]
+    unknown = [name for name in names if name not in known]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"Unknown names {unknown}. Choose from {', '.join(sorted(known))}")
+
+    return names
+
+
+def positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError("Value must be greater than 0")
+
+    return number
 
 
 def update_configuration(
@@ -54,15 +70,8 @@ def update_configuration(
 
 def progress_bar(func: Callable) -> str:
     is_tty = sys.stdout.isatty()
-    last_progress = 0
 
     def callback(progress, desc):
-        nonlocal last_progress
-        if progress < last_progress:
-            # gather_artifacts ends with a progress value that is lower than the value before it.
-            return
-
-        last_progress = progress
         label = "Completed debug" if progress == 100 else desc
         if is_tty:
             filled = "#" * (progress * 36 // 100)
@@ -136,6 +145,9 @@ def build_parser() -> argparse.ArgumentParser:
     exclude_plugins_help = f"plugins you want to exclude in debug (smb,vm,network). {list_help}"
     include_plugins_help = f"plugins you want to include in debug (smb,vm,network). {list_help}"
 
+    artifact_list = partial(name_list, known=artifact_factory.get_items())
+    plugin_list = partial(name_list, known=plugin_factory.get_items())
+
     parser = argparse.ArgumentParser(allow_abbrev=False)
     commands = parser.add_subparsers(metavar="command", required=True)
 
@@ -148,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument(
             "-t",
             "--timeout",
-            type=int,
+            type=positive_int,
             default=TIMEOUT_DEFAULT,
             help="timeout value for middleware client in seconds (default: %(default)s)",
         )
@@ -162,18 +174,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=new_absolute_path,
         help="get compressed debug, provide file name with complete path",
     )
-    command.add_argument("-Xa", "--exclude-artifacts", type=list_type, help=exclude_artifacts_help)
+    command.add_argument("-Xa", "--exclude-artifacts", type=artifact_list, help=exclude_artifacts_help)
     group = command.add_mutually_exclusive_group()
-    group.add_argument("-Xp", "--exclude-plugins", type=list_type, help=exclude_plugins_help)
-    group.add_argument("-Ip", "--include-plugins", type=list_type, help=include_plugins_help)
+    group.add_argument("-Xp", "--exclude-plugins", type=plugin_list, help=exclude_plugins_help)
+    group.add_argument("-Ip", "--include-plugins", type=plugin_list, help=include_plugins_help)
 
     command = add_command(artifact, "Gather artifacts")
-    command.add_argument("-X", "--exclude", type=list_type, help=exclude_artifacts_help)
+    command.add_argument("-X", "--exclude", type=artifact_list, help=exclude_artifacts_help)
 
     command = add_command(plugin, "Generate plugins' debug")
     group = command.add_mutually_exclusive_group()
-    group.add_argument("-X", "--exclude", type=list_type, help=exclude_plugins_help)
-    group.add_argument("-I", "--include", type=list_type, help=include_plugins_help)
+    group.add_argument("-X", "--exclude", type=plugin_list, help=exclude_plugins_help)
+    group.add_argument("-I", "--include", type=plugin_list, help=include_plugins_help)
 
     return parser
 
