@@ -1,5 +1,13 @@
+ixdiagnose (0.2.0-0~truenas+1) electriceel-truenas-unstable; urgency=medium
+
+  * Remove click as a runtime dependency.
+  * Move the package metadata to pyproject.toml.
+  * Use semantic versioning.
+
+ -- TrueNAS Engineering <dev@truenas.com>  Thu, 17 Dec 2026 13:12:55 -0500
+
 ixdiagnose (0.1-0~truenas+1) cobia-truenas-unstable; urgency=medium
 
   * Initial release
 
- -- Muhammad Rehan <mrehan@ixsystems.com>  Wed, 19 Apr 2023 13:26:21 +0500
+ -- TrueNAS Engineering <dev@truenas.com>  Wed, 19 Apr 2023 13:26:21 +0500

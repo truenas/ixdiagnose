@@ -12,8 +12,7 @@ ixdiagnose
 ├── LICENSE
 ├── pyproject.toml
 ├── README.md
-├── requirements.txt
-└── setup.py
+└── requirements.txt
 ```
 
 All the contributions involving **iXdiagnose** should be done in the **ixdiagnose** directory.
