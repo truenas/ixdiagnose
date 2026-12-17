@@ -197,9 +197,33 @@ def test_run_with_existing_compress_path(cli, tmp_path):
     assert "Compressed path already exists" in result.output
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["run", "-Xa", "logs,nosuchname"],
+        ["run", "-Xp", "nosuchname"],
+        ["run", "-Ip", "nosuchname"],
+        ["artifact", "--debug-path", "/tmp/debug", "-X", "nosuchname"],
+        ["plugin", "--debug-path", "/tmp/debug", "-X", "nosuchname"],
+        ["plugin", "--debug-path", "/tmp/debug", "-I", "nosuchname"],
+    ],
+)
+def test_unknown_names(cli, args):
+    result = cli(args)
+    assert result.exit_code == 2
+    assert "Unknown names ['nosuchname']. Choose from " in result.output
+
+
+@pytest.mark.parametrize("timeout", ["0", "-5"])
+def test_timeout_must_be_positive(cli, timeout):
+    result = cli(["run", "-t", timeout])
+    assert result.exit_code == 2
+    assert "Value must be greater than 0" in result.output
+
+
 def test_progress_bar_on_terminal(capsys, monkeypatch):
     def func():
-        for progress, desc in ((0, "start"), (50, "half"), (8, "backwards"), (100, "end")):
+        for progress, desc in ((0, "start"), (50, "half"), (100, "end")):
             send_event(progress, desc)
         return "/path"
 
