@@ -30,6 +30,8 @@ def generate_debug() -> str:
 
     os.makedirs(conf.debug_path, 0o700, exist_ok=True)
     os.chmod(conf.debug_path, 0o700)
+    if conf.compress and conf.compressed_path:
+        os.makedirs(os.path.dirname(conf.compressed_path), exist_ok=True)
 
     send_event(0, "Generating debug")
     generate_plugins_debug(total_percentage=90)
