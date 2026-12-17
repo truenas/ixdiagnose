@@ -1,16 +1,25 @@
 import pytest
 import os
+import sys
 
-from click.testing import CliRunner
-from ixdiagnose.cli import main
+from types import SimpleNamespace
+
+from ixdiagnose.cli import main, progress_bar
 from ixdiagnose.config import conf
-
-runner = CliRunner()
+from ixdiagnose.event import event_callbacks, send_event
 
 
 @pytest.fixture
-def cli():
-    return runner.invoke(main)
+def cli(capsys):
+    def invoke(args):
+        exit_code = 0
+        try:
+            main(args)
+        except SystemExit as e:
+            exit_code = e.code
+        return SimpleNamespace(exit_code=exit_code, output="".join(capsys.readouterr()))
+
+    return invoke
 
 
 @pytest.fixture(autouse=True)
@@ -32,44 +41,44 @@ def reset_config():
 
 
 def test_plugin_with_required_args(cli):
-    result = runner.invoke(main, ["plugin", "--debug-path", "/tmp/debug"])
+    result = cli(["plugin", "--debug-path", "/tmp/debug"])
     assert result.exit_code == 0
     assert "Generated plugins' dump at /tmp/debug" in result.output
 
 
 def test_plugin_without_debug_path(cli):
-    result = runner.invoke(main, ["plugin"])
+    result = cli(["plugin"])
     assert result.exit_code == 2
-    assert "Missing option '--debug-path'" in result.output
+    assert "the following arguments are required: --debug-path" in result.output
 
 
 def test_plugin_with_exclude_option(cli):
-    result = runner.invoke(main, ["plugin", "--debug-path", "/tmp/debug", "-X", "vm,network"])
+    result = cli(["plugin", "--debug-path", "/tmp/debug", "-X", "vm,network"])
     assert result.exit_code == 0
     assert "exclude plugins: ['vm', 'network']" in result.output
     assert "Generated plugins' dump at /tmp/debug" in result.output
 
 
 def test_plugin_progressbar(cli):
-    result = runner.invoke(main, ["plugin", "--debug-path", "/tmp/debug"])
+    result = cli(["plugin", "--debug-path", "/tmp/debug"])
     assert result.exit_code == 0
     assert "Completed debug" in result.output
 
 
 def test_artifact_with_required_args(cli):
-    result = runner.invoke(main, ["artifact", "--debug-path", "/tmp/debug"])
+    result = cli(["artifact", "--debug-path", "/tmp/debug"])
     assert result.exit_code == 0
     assert "Collected artifacts at /tmp/debug" in result.output
 
 
 def test_artifact_without_debug_path(cli):
-    result = runner.invoke(main, ["artifact"])
+    result = cli(["artifact"])
     assert result.exit_code == 2
-    assert "Missing option '--debug-path'" in result.output
+    assert "the following arguments are required: --debug-path" in result.output
 
 
 def test_artifact_with_exclude_option(cli):
-    result = runner.invoke(main, ["artifact", "--debug-path", "/tmp/debug", "-X", "logs"])
+    result = cli(["artifact", "--debug-path", "/tmp/debug", "-X", "logs"])
     assert result.exit_code == 0
     assert "exclude artifacts: ['logs']" in result.output
     assert "Gathered artifact 'logs'" not in result.output
@@ -77,32 +86,31 @@ def test_artifact_with_exclude_option(cli):
 
 
 def test_artifact_progressbar(cli):
-    result = runner.invoke(main, ["artifact", "--debug-path", "/tmp/debug"])
+    result = cli(["artifact", "--debug-path", "/tmp/debug"])
     assert result.exit_code == 0
     assert "Completed debug" in result.output
 
 
 def test_artifact_with_no_exclude(cli):
-    result = runner.invoke(main, ["artifact", "--debug-path", "/tmp/debug", "-X"])
+    result = cli(["artifact", "--debug-path", "/tmp/debug", "-X"])
     assert result.exit_code == 2
-    assert "Option '-X' requires an argument." in result.output
+    assert "argument -X/--exclude: expected one argument" in result.output
 
 
 def test_run_with_serialized(cli):
-    result = runner.invoke(main, ["run", "-s"])
+    result = cli(["run", "-s"])
     assert result.exit_code == 0
     assert "generate debug in structured form." in result.output
 
 
 def test_run_with_exclude_artifacts(cli):
-    result = runner.invoke(main, ["run", "-Xa", "logs,sys_info"])
+    result = cli(["run", "-Xa", "logs,sys_info"])
     assert result.exit_code == 0
     assert "exclude artifacts: ['logs', 'sys_info']" in result.output
 
 
 def test_run_command_custom_options(cli):
-    result = runner.invoke(
-        main,
+    result = cli(
         [
             "run",
             "-s",
@@ -128,8 +136,8 @@ def test_run_command_custom_options(cli):
 
 
 def test_path_validation(cli):
-    result = runner.invoke(main, ["run", "--debug-path", "tmp/debug"])
-    result2 = runner.invoke(main, ["run", "-c", "tmp/compress"])
+    result = cli(["run", "--debug-path", "tmp/debug"])
+    result2 = cli(["run", "-c", "tmp/compress"])
     assert result.exit_code == 2
     assert result2.exit_code == 2
     assert "Path must be absolute" in result.output
@@ -137,34 +145,32 @@ def test_path_validation(cli):
 
 
 def test_plugin_with_include_option(cli):
-    result = runner.invoke(main, ["plugin", "--debug-path", "/tmp/debug", "-I", "apps,system"])
+    result = cli(["plugin", "--debug-path", "/tmp/debug", "-I", "apps,system"])
     assert result.exit_code == 0
     assert "include plugins: ['apps', 'system']" in result.output
     assert "Generated plugins' dump at /tmp/debug" in result.output
 
 
 def test_plugin_mutual_exclusion_include_exclude(cli):
-    result = runner.invoke(main, ["plugin", "--debug-path", "/tmp/debug", "-X", "vm", "-I", "apps"])
+    result = cli(["plugin", "--debug-path", "/tmp/debug", "-X", "vm", "-I", "apps"])
     assert result.exit_code == 2
-    assert "Cannot use both --exclude and --include at the same time" in result.output
+    assert "argument -I/--include: not allowed with argument -X/--exclude" in result.output
 
 
 def test_run_with_include_plugins(cli):
-    result = runner.invoke(main, ["run", "-Ip", "apps,system"])
+    result = cli(["run", "-Ip", "apps,system"])
     assert result.exit_code == 0
     assert "include plugins: ['apps', 'system']" in result.output
 
 
 def test_run_mutual_exclusion_include_exclude_plugins(cli):
-    result = runner.invoke(main, ["run", "-Xp", "vm", "-Ip", "apps"])
+    result = cli(["run", "-Xp", "vm", "-Ip", "apps"])
     assert result.exit_code == 2
-    assert "Cannot use both --exclude-plugins and --include-plugins at the same time" in result.output
+    assert "argument -Ip/--include-plugins: not allowed with argument -Xp/--exclude-plugins" in result.output
 
 
 def test_run_include_plugins_with_other_options(cli):
-    result = runner.invoke(
-        main, ["run", "-s", "--debug-path", "/tmp/debug", "-t", "5", "-Xa", "logs", "-Ip", "apps,system"]
-    )
+    result = cli(["run", "-s", "--debug-path", "/tmp/debug", "-t", "5", "-Xa", "logs", "-Ip", "apps,system"])
     assert result.exit_code == 0
     assert "generate debug in structured form." in result.output
     assert "timeout for debug generation: 5 seconds." in result.output
@@ -174,12 +180,34 @@ def test_run_include_plugins_with_other_options(cli):
 
 
 def test_plugin_with_no_include_argument(cli):
-    result = runner.invoke(main, ["plugin", "--debug-path", "/tmp/debug", "-I"])
+    result = cli(["plugin", "--debug-path", "/tmp/debug", "-I"])
     assert result.exit_code == 2
-    assert "Option '-I' requires an argument." in result.output
+    assert "argument -I/--include: expected one argument" in result.output
 
 
 def test_run_with_no_include_plugins_argument(cli):
-    result = runner.invoke(main, ["run", "-Ip"])
+    result = cli(["run", "-Ip"])
     assert result.exit_code == 2
-    assert "Option '-Ip' requires an argument." in result.output
+    assert "argument -Ip/--include-plugins: expected one argument" in result.output
+
+
+def test_run_with_existing_compress_path(cli, tmp_path):
+    result = cli(["run", "-c", str(tmp_path)])
+    assert result.exit_code == 2
+    assert "Compressed path already exists" in result.output
+
+
+def test_progress_bar_on_terminal(capsys, monkeypatch):
+    def func():
+        for progress, desc in ((0, "start"), (50, "half"), (8, "backwards"), (100, "end")):
+            send_event(progress, desc)
+        return "/path"
+
+    monkeypatch.setattr(event_callbacks, "CALLBACKS", [])
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert progress_bar(func) == "/path"
+    assert capsys.readouterr().out == (
+        f"\r\033[Kstart  [{'-' * 36}]    0%"
+        f"\r\033[Khalf  [{'#' * 18}{'-' * 18}]   50%"
+        f"\r\033[KCompleted debug  [{'#' * 36}]  100%\n"
+    )
