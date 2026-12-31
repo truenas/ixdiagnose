@@ -21,7 +21,7 @@ class Reporting(Plugin):
         ),
         MiddlewareClientMetric(
             "cpu_temperatures",
-            [AdminMiddlewareCommand("reporting.cpu_temperatures")],
+            [AdminMiddlewareCommand("metrics.cpu_temperatures")],
         ),
         CommandMetric(
             "services_status",
