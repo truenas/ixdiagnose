@@ -16,7 +16,7 @@ jobs:
 
     - name: Deps
       run: |
-        pip install --break-system-packages -U ".[test]"
+        pip install --break-system-packages --no-deps --ignore-installed . pytest-mock
 
     - name: Run unit tests
       run: pytest -v ixdiagnose/test/pytest/unit/
