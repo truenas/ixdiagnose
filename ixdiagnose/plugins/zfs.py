@@ -118,7 +118,7 @@ class ZFS(Plugin):
         MiddlewareClientMetric(
             "middleware_pool_status",
             [
-                AdminMiddlewareCommand("zpool.status", [{"real_paths": True}], result_key="middleware_pool_status"),
+                AdminMiddlewareCommand("zpool.status", [None, True], result_key="middleware_pool_status"),
             ],
         ),
         PythonMetric("encryption_summary", encryption_summary),
